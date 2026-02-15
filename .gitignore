@@ -52,5 +52,5 @@ backend/data/*.db-journal
 .coverage
 htmlcov/
 
-# UV lock file (optional - some teams commit this)
-# uv.lock
+# UV lock file - TRACK THIS for reproducible builds
+# uv.lock is intentionally tracked so juniors can use uv sync
