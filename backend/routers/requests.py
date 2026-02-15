@@ -2,13 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from backend.database import get_db
-from backend.models import VenueRequest, User
+from backend.models import VenueRequest, User, Venue
 from backend.schemas import (
     VenueRequestCreate,
     VenueRequestResponse,
     AdminActionRequest
 )
 from backend.auth.dependencies import get_current_admin, get_current_active_user
+from backend.utils.mailer import send_approval_email, send_rejection_email
 
 router = APIRouter(prefix="/requests", tags=["Venue Requests"])
 
@@ -103,7 +104,18 @@ async def approve_request(
     db.commit()
     db.refresh(request)
     
-    # TODO: Send email notification
+    # Send email notification to user
+    user = db.query(User).filter(User.id == request.requested_by).first()
+    venue = db.query(Venue).filter(Venue.id == request.venue_id).first()
+    if user and venue:
+        await send_approval_email(
+            user_email=user.email,
+            event_name=request.event_name,
+            venue_name=venue.name,
+            date=request.requested_date,
+            time=f"{request.start_time} - {request.end_time}",
+            admin_comment=action.admin_comment
+        )
     
     return request
 
@@ -128,6 +140,14 @@ async def reject_request(
     db.commit()
     db.refresh(request)
     
-    # TODO: Send email notification
+    # Send email notification to user
+    user = db.query(User).filter(User.id == request.requested_by).first()
+    if user:
+        await send_rejection_email(
+            user_email=user.email,
+            event_name=request.event_name,
+            date=request.requested_date,
+            admin_comment=action.admin_comment
+        )
     
     return request
